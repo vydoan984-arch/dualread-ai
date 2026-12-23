@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DualRead AI – Đọc sách PDF song ngữ</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+:root{--bg:#0d111c;--panel:#161b2a;--btn:#1f2738;--line:#2a3347;--text:#e5e9f2;--accent:#2563eb;--head:#60a5fa;--mark:#fbbf24}
+.light{--btn:#f4f6fa;--head:#1d4ed8;--mark:#a16207;--bg:#eef1f6;--panel:#fff;--line:#d3d9e6;--text:#1c2435}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:15px/1.65 "Segoe UI",system-ui,sans-serif}
+header,.bar,footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+button,select,input{font:inherit;font-size:14px;color:var(--text);background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:5px 10px}
+button{cursor:pointer}.main{background:var(--accent);color:#fff}.on{border-color:var(--mark);color:var(--mark)}
+main{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
+section{display:flex;flex-direction:column;min-height:0;min-width:0;border-right:1px solid var(--line)}
+.scroll{flex:1;overflow:auto;padding:16px}
+#wrap{position:relative;width:max-content;margin:auto;touch-action:auto}
+#wrap.crop{cursor:crosshair;touch-action:none}
+canvas{display:block}
+#box{position:absolute;display:none;border:2px dashed var(--mark);background:#f2b13422}
+#out{max-width:75ch}#out h1,#out h2,#out h3{color:var(--head);line-height:1.35}
+.katex-display{overflow-x:auto;overflow-y:hidden}
+footer input{flex:1;min-width:0}
+@media(max-width:800px){body{height:auto}main{grid-template-columns:1fr}.scroll{max-height:75vh}}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;width:min(420px,92vw)}
+dialog input{width:100%}
+header>b{font-size:19px;margin-right:12px}header>b span{color:var(--head)}
+button,select{border-radius:8px}button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+#cropBtn{color:var(--mark);border-color:#92600a;background:#f59e0b1a}#cropBtn.on{background:#f59e0b44}
+#explain{color:#c084fc;border-color:#6b3fa0;background:#9333ea26}.light #explain{color:#7e22ce}
+#theme{color:var(--mark)}
+section .bar b::before{content:"● ";color:#10b981}
+</style>
+</head>
+<body>
+<header>
+  <b>DualRead <span>AI</span></b>
+  <input type="file" id="file" accept="application/pdf" aria-label="Mở file PDF">
+  <select id="domain" aria-label="Chuyên ngành">
+    <option>Điện tử tương tự (Analog)</option><option>Điện tử số</option><option>Công nghệ thông tin</option><option>Cơ khí</option><option>Tổng quát</option>
+  </select>
+  <label><input type="checkbox" id="auto"> Tự dịch khi lật trang</label>
+  <button id="settings">Cài đặt API</button>
+  <button id="theme">Sáng/Tối</button>
+</header>
+<main>
+<section>
+  <div class="bar">
+    <button id="prev" aria-label="Trang trước">‹</button>
+    Trang <input id="num" type="number" min="1" value="1" style="width:76px"> / <span id="total">0</span>
+    <button id="next" aria-label="Trang sau">›</button>
+    <button id="zout" aria-label="Thu nhỏ">−</button><button id="zin" aria-label="Phóng to">+</button>
+    <button id="cropBtn">Khoanh vùng dịch</button>
+    <button id="go" class="main">Dịch trang này</button>
+  </div>
+  <div class="scroll"><div id="wrap"><canvas id="cv"></canvas><div id="box"></div></div></div>
+</section>
+<section>
+  <div class="bar">
+    <b>Bản dịch</b>
+    <button id="orig">Văn bản gốc (EN)</button>
+    <button id="explain">Giải thích công thức</button>
+    <button id="copy">Sao chép</button>
+    <button id="save">Tải .md</button>
+  </div>
+  <div class="scroll" aria-live="polite"><div id="out">Bấm “Cài đặt API” để nhập key, sau đó mở một file PDF.</div></div>
+  <footer><input id="q" placeholder="Hỏi thêm về trang đang mở"><button id="send" class="main">Gửi</button></footer>
+</section>
+</main>
+<dialog id="dlg">
+  <p><label>Gemini API key<br><input id="key" type="password" autocomplete="off"></label></p>
+  <p><label>Tên model<br><input id="model"></label></p>
+  <button id="ok" class="main">Lưu</button> <button id="cancel">Hủy</button>
+</dialog>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $=id=>document.getElementById(id), cv=$('cv'), out=$('out');
+let pdf, page=1, zoom=1.3, task, book='', md='', seq=0, start;
+
+const mem={};
+const load=k=>{if(k in mem)return mem[k];try{return localStorage.getItem(k)}catch{return null}};
+const store=(k,v)=>{mem[k]=String(v);try{localStorage.setItem(k,v)}catch{}};
+const cacheKey=()=>`tr:${book}:${page}:${$('domain').value}`;
+
+// Tách công thức ra trước để Markdown không làm hỏng ký tự _ và \
+function show(text){
+  md=text; const math=[];
+  const safe=text.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g,(_,d,i)=>{
+    math.push(katex.renderToString(d||i,{displayMode:!!d,throwOnError:false}));
+    return `@@${math.length-1}@@`;
+  });
+  out.innerHTML=DOMPurify.sanitize(marked.parse(safe)).replace(/@@(\d+)@@/g,(m,n)=>math[n]??m);
+}
+
+async function render(){
+  if(!pdf) return;
+  task?.cancel();
+  const p=await pdf.getPage(page), vp=p.getViewport({scale:zoom});
+  cv.width=vp.width; cv.height=vp.height;
+  task=p.render({canvasContext:cv.getContext('2d'),viewport:vp});
+  try{await task.promise}catch(e){if(e.name!=='RenderingCancelledException')throw e;return false}
+  return true;
+}
+
+async function goPage(n){
+  if(!pdf) return;
+  page=Math.min(Math.max(1,n||1),pdf.numPages); $('num').value=page; seq++;
+  store('last:'+book,page);
+  md=''; out.textContent='Trang này chưa được dịch.';
+  if(!await render()) return;
+  const old=load(cacheKey());
+  if(old) show(old); else if($('auto').checked) translate();
+}
+
+async function gemini(parts){
+  const key=load('gkey');
+  if(!key) throw Error('Chưa có API key. Bấm “Cài đặt API” để nhập.');
+  const model=load('gmodel')||'gemini-flash-latest';
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+    method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify({contents:[{parts}]})});
+  const data=await r.json();
+  if(!r.ok) throw Error(r.status===429?'Đã hết hạn mức. Đợi một lúc rồi thử lại.':data.error?.message||'Lỗi '+r.status);
+  const text=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');
+  if(!text) throw Error('AI không trả về nội dung. Hãy thử lại.');
+  return text;
+}
+
+const image=c=>({inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',.9).split(',')[1]}});
+
+async function ask(prompt,source=cv,cache){
+  if(!pdf){out.textContent='Hãy mở một file PDF trước.';return}
+  const id=++seq, k=cacheKey();
+  out.textContent='Đang xử lý…';
+  try{
+    const text=await gemini([{text:prompt},image(source)]);
+    if(cache) store(k,text);
+    if(id===seq) show(text);
+  }catch(e){if(id===seq) out.textContent=e.message}
+}
+
+const translate=(source=cv,cache=true)=>ask(`Dịch toàn bộ nội dung trong ảnh từ tiếng Anh sang tiếng Việt, chuyên ngành ${$('domain').value}. Giữ cấu trúc tiêu đề, danh sách, chú thích hình; thuật ngữ quan trọng kèm tiếng Anh trong ngoặc. Viết công thức bằng LaTeX trong $...$ hoặc $$...$$. Chỉ trả về bản dịch dạng Markdown.`,source,cache);
+
+$('file').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{
+    pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
+    book=f.name+f.size; $('total').textContent=pdf.numPages;
+    goPage(+load('last:'+book)||1);
+  }catch{out.textContent='Không mở được file này. File có thể bị hỏng hoặc có mật khẩu.'}
+};
+$('prev').onclick=()=>goPage(page-1);
+$('next').onclick=()=>goPage(page+1);
+$('num').onchange=e=>goPage(+e.target.value);
+$('zin').onclick=()=>{zoom=Math.min(3,zoom+.2);render()};
+$('zout').onclick=()=>{zoom=Math.max(.6,zoom-.2);render()};
+$('go').onclick=()=>translate();
+$('orig').onclick=async()=>{
+  if(!pdf) return; seq++;
+  const t=await (await pdf.getPage(page)).getTextContent();
+  md=t.items.map(i=>i.str+(i.hasEOL?'\n':'')).join('');
+  out.innerText=md||'Trang này là ảnh quét, không có lớp văn bản.';
+};
+$('explain').onclick=()=>ask('Giải thích bằng tiếng Việt các công thức trên trang: ý nghĩa từng ký hiệu và một ví dụ số. Dùng LaTeX trong $...$.');
+$('send').onclick=()=>{const q=$('q').value.trim(); if(q) ask('Trả lời bằng tiếng Việt, dựa trên trang sách trong ảnh. Câu hỏi: '+q)};
+$('q').onkeydown=e=>{if(e.key==='Enter') $('send').click()};
+$('copy').onclick=()=>navigator.clipboard.writeText(md);
+$('save').onclick=()=>{
+  if(!md) return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));
+  a.download=`trang-${page}.md`; a.click(); URL.revokeObjectURL(a.href);
+};
+$('settings').onclick=()=>{
+  $('key').value=load('gkey')||''; $('model').value=load('gmodel')||'gemini-flash-latest';
+  $('dlg').showModal();
+};
+$('ok').onclick=()=>{
+  store('gkey',$('key').value.trim()); store('gmodel',$('model').value.trim());
+  $('dlg').close(); out.textContent=load('gkey')?'Đã lưu API key.':'Chưa nhập API key.';
+};
+$('cancel').onclick=()=>$('dlg').close();
+$('theme').onclick=()=>store('light',document.body.classList.toggle('light')?'1':'');
+if(load('light')) document.body.classList.add('light');
+
+// Khoanh vùng: kéo chuột trên trang, thả ra để dịch
+const wrap=$('wrap'), box=$('box');
+const pos=e=>{const r=cv.getBoundingClientRect();return [Math.min(Math.max(e.clientX-r.left,0),r.width),Math.min(Math.max(e.clientY-r.top,0),r.height)]};
+const rect=e=>{const [x,y]=pos(e);return [Math.min(x,start[0]),Math.min(y,start[1]),Math.abs(x-start[0]),Math.abs(y-start[1])]};
+$('cropBtn').onclick=()=>{$('cropBtn').classList.toggle('on',wrap.classList.toggle('crop'))};
+wrap.onpointerdown=e=>{if(!wrap.classList.contains('crop'))return;start=pos(e);wrap.setPointerCapture(e.pointerId)};
+wrap.onpointermove=e=>{if(!start)return;const [x,y,w,h]=rect(e);Object.assign(box.style,{display:'block',left:x+'px',top:y+'px',width:w+'px',height:h+'px'})};
+wrap.onpointerup=e=>{
+  if(!start)return;
+  const [x,y,w,h]=rect(e); start=null; box.style.display='none';
+  if(w<10||h<10)return;
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  c.getContext('2d').drawImage(cv,x,y,w,h,0,0,w,h);
+  $('cropBtn').click(); translate(c,false);
+};
+</script>
+</body>
+</html>
