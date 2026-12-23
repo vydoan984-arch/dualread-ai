@@ -69,6 +69,7 @@ section:fullscreen{border-radius:0}
 <div class="tools">
   <div class="group"><span id="fname">Chưa có tệp</span><label class="btn" for="file">Chọn tệp</label><input type="file" id="file" accept="application/pdf"></div>
   <div class="group sp">
+    <select id="dir" aria-label="Chiều dịch"><option value="en-vi">Anh → Việt</option><option value="vi-en">Việt → Anh</option></select>
     <select id="domain" aria-label="Chuyên ngành"><option>Điện tử tương tự (Analog)</option><option>Điện tử số</option><option>Công nghệ thông tin</option><option>Cơ khí</option><option>Tổng quát</option></select>
     <select id="speed" aria-label="Tốc độ dịch"><option value="fast">Dịch nhanh</option><option value="best">Dịch kỹ</option></select>
     <label><input type="checkbox" id="auto"> Tự dịch khi lật trang</label>
@@ -120,7 +121,7 @@ let pdf, page=1, zoom=1.3, task, book='', md='', seq=0, start;
 const mem={};
 const load=k=>{if(k in mem)return mem[k];try{return localStorage.getItem(k)}catch{return null}};
 const store=(k,v)=>{mem[k]=String(v);try{localStorage.setItem(k,v)}catch{}};
-const cacheKey=(n=page)=>`tr:${book}:${n}:${$('domain').value}`;
+const cacheKey=(n=page)=>`tr:${book}:${n}:${$('domain').value}${$('dir').value==='vi-en'?':vi-en':''}`;
 
 // Tách công thức ra trước để Markdown không làm hỏng ký tự _ và \
 function show(text){
@@ -191,7 +192,7 @@ async function ask(prompt,source=cv,cache){
   }catch(e){if(id===seq) out.textContent=e.message}
 }
 
-const translatePrompt=()=>`Dịch toàn bộ nội dung trong ảnh từ tiếng Anh sang tiếng Việt, chuyên ngành ${$('domain').value}. Giữ cấu trúc tiêu đề, danh sách, chú thích hình; thuật ngữ quan trọng kèm tiếng Anh trong ngoặc. Viết công thức bằng LaTeX trong $...$ hoặc $$...$$. Chỉ trả về bản dịch dạng Markdown.`+(load('gloss')?`\nBắt buộc dịch các thuật ngữ theo bảng sau:\n${load('gloss')}`:'');
+const translatePrompt=()=>`Dịch toàn bộ nội dung trong ảnh ${$('dir').value==='vi-en'?'từ tiếng Việt sang tiếng Anh':'từ tiếng Anh sang tiếng Việt'}, chuyên ngành ${$('domain').value}. Giữ cấu trúc tiêu đề, danh sách, chú thích hình; ${$('dir').value==='vi-en'?'dùng thuật ngữ kỹ thuật tiếng Anh chuẩn':'thuật ngữ quan trọng kèm tiếng Anh trong ngoặc'}. Viết công thức bằng LaTeX trong $...$ hoặc $$...$$. Chỉ trả về bản dịch dạng Markdown.`+(load('gloss')?`\nBắt buộc dịch các thuật ngữ theo bảng sau:\n${load('gloss')}`:'');
 const translate=(source=cv,cache=true)=>ask(translatePrompt(),source,cache);
 
 // Trang đang được dịch thì dùng chung, không gọi AI hai lần
@@ -359,6 +360,9 @@ $('esave').onclick=()=>{
   link.href=URL.createObjectURL(new Blob([parts.join('\n\n---\n\n')],{type:'text/markdown'}));
   link.download=`trang-${a}-${b}.md`; link.click(); URL.revokeObjectURL(link.href);
 };
+const applyDir=()=>{$('orig').textContent=$('dir').value==='vi-en'?'Văn bản gốc (VI)':'Văn bản gốc (EN)'};
+$('dir').value=load('dir')||'en-vi'; applyDir();
+$('dir').onchange=()=>{store('dir',$('dir').value); applyDir(); $('tab').click()};
 </script>
 </body>
 </html>
