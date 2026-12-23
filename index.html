@@ -67,7 +67,7 @@ section:fullscreen{border-radius:0}
   <button id="theme" title="Sáng/Tối" aria-label="Sáng/Tối">◐</button>
 </header>
 <div class="tools">
-  <div class="group"><span id="fname">Chưa có tệp</span><label class="btn" for="file">Chọn tệp</label><input type="file" id="file" accept="application/pdf"></div>
+  <div class="group"><span id="fname">Chưa có tệp</span><label class="btn" for="file">Chọn tệp</label><input type="file" id="file" accept="application/pdf"><button id="forget" title="Không tự mở file này nữa" hidden>✕ Quên file</button></div>
   <div class="group sp">
     <select id="dir" aria-label="Chiều dịch"><option value="en-vi">Anh → Việt</option><option value="vi-en">Việt → Anh</option></select>
     <select id="domain" aria-label="Chuyên ngành"><option>Điện tử tương tự (Analog)</option><option>Điện tử số</option><option>Công nghệ thông tin</option><option>Cơ khí</option><option>Tổng quát</option></select>
@@ -107,6 +107,10 @@ section:fullscreen{border-radius:0}
   <p>Xuất các trang đã dịch (kèm ghi chú)</p>
   <p>Từ trang <input id="from" type="number" min="1" style="width:90px"> đến <input id="to" type="number" min="1" style="width:90px"></p>
   <button id="esave" class="main">Tải file</button> <button id="ecancel">Đóng</button> <p id="emsg"></p>
+</dialog>
+<dialog id="pd">
+  <p><label>Mật khẩu truy cập<br><input id="pass" type="password"></label></p>
+  <button id="psave" class="main">Lưu</button> <button id="pcancel">Hủy</button>
 </dialog>
 <dialog id="dlg">
   <p><label>Gemini API key<br><input id="key" type="password" autocomplete="off"></label></p>
@@ -167,12 +171,13 @@ async function gemini(parts){
   for(let i=0;i<models.length;i++){
     if(i) await new Promise(ok=>setTimeout(ok,i*3000));
     r=await fetch(`${PROXY||'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(models[i])}:generateContent`,{
-      method:'POST',headers:{'Content-Type':'application/json',...(PROXY?{}:{'x-goog-api-key':key})},
+      method:'POST',headers:{'Content-Type':'application/json',...(PROXY?{'x-pass':encodeURIComponent(load('pass')||'')}:{'x-goog-api-key':key})},
       body:JSON.stringify({contents:[{parts}]})});
     data=await r.json().catch(()=>({}));
     if(r.status!==500&&r.status!==503) break;
     busy=true;
   }
+  if(PROXY&&r.status===401){$('pd').showModal(); throw Error('Nhập mật khẩu rồi bấm lại nút vừa dùng.')}
   if(!r.ok) throw Error(r.status===429?'Đã hết hạn mức. Đợi một lúc rồi thử lại.':busy?'Gemini đang quá tải. Đợi vài phút rồi bấm “Dịch trang này”.':data.error?.message||'Lỗi '+r.status);
   const text=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');
   if(!text) throw Error('AI không trả về nội dung. Hãy thử lại.');
@@ -254,7 +259,7 @@ $('ok').onclick=()=>{
 };
 $('cancel').onclick=()=>$('dlg').close();
 // Đã có Worker thì không cần nhập key: ẩn nút và đổi lời hướng dẫn
-if(PROXY){$('settings').hidden=true; out.textContent='Mở một file PDF để bắt đầu.';}
+if(PROXY){$('settings').textContent='🔑 Mật khẩu'; $('settings').onclick=()=>$('pd').showModal(); out.textContent='Mở một file PDF để bắt đầu.';}
 $('speed').value=load('speed')||'fast';
 $('speed').onchange=()=>store('speed',$('speed').value);
 $('theme').onclick=()=>store('light',document.body.classList.toggle('light')?'1':'');
@@ -363,6 +368,25 @@ $('esave').onclick=()=>{
 const applyDir=()=>{$('orig').textContent=$('dir').value==='vi-en'?'Văn bản gốc (VI)':'Văn bản gốc (EN)'};
 $('dir').value=load('dir')||'en-vi'; applyDir();
 $('dir').onchange=()=>{store('dir',$('dir').value); applyDir(); $('tab').click()};
+// Lưu file PDF gần nhất trong IndexedDB (chỉ nằm trên máy này)
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('dualread',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idb=async(mode,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('f',mode), r=fn(t.objectStore('f'));t.oncomplete=()=>{d.close();ok(r.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}})};
+new MutationObserver(async()=>{
+  const f=$('file').files[0]; if(!f) return;
+  $('forget').hidden=false;
+  try{await idb('readwrite',o=>o.put(f,'last'))}catch{out.textContent='Không lưu được file để mở lại lần sau (trình duyệt thiếu dung lượng hoặc đang ẩn danh).'}
+}).observe($('total'),{childList:true});
+$('forget').onclick=async()=>{try{await idb('readwrite',o=>o.delete('last'))}catch{} location.reload()};
+(async()=>{
+  try{
+    const f=await idb('readonly',o=>o.get('last'));
+    if(!f||$('file').files.length) return;
+    const dt=new DataTransfer(); dt.items.add(f); $('file').files=dt.files;
+    $('file').dispatchEvent(new Event('change'));
+  }catch{}
+})();
+$('psave').onclick=()=>{store('pass',$('pass').value.trim()); $('pass').value=''; $('pd').close(); out.textContent='Đã lưu mật khẩu.'};
+$('pcancel').onclick=()=>$('pd').close();
 </script>
 </body>
 </html>
