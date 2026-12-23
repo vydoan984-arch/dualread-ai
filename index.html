@@ -59,6 +59,7 @@ section:fullscreen{border-radius:0}
   <span class="logo"><i>📖</i>DualRead AI</span>
   <button id="cropBtn" class="sp">⬚ Khoanh vùng dịch</button>
   <button id="go" class="main">✨ Dịch trang</button>
+  <button id="glossBtn">📚 Thuật ngữ</button>
   <button id="settings">⚙ Cài đặt API</button>
   <button id="theme" title="Sáng/Tối" aria-label="Sáng/Tối">◐</button>
 </header>
@@ -87,11 +88,16 @@ section:fullscreen{border-radius:0}
   </div>
   <div class="scroll" aria-live="polite"><div id="out">Bấm “Cài đặt API” để nhập key, sau đó mở một file PDF.</div></div>
   <div class="ask">
-    <div class="chips"><button id="explain">✨ Giải thích công thức</button><button data-q="Giải thích sơ đồ mạch trên trang này">Giải thích sơ đồ</button><button data-q="Tóm tắt trang này">Tóm tắt trang này</button></div>
+    <div class="chips"><button id="quiz">📝 Câu hỏi ôn tập</button><button id="explain">✨ Giải thích công thức</button><button data-q="Giải thích sơ đồ mạch trên trang này">Giải thích sơ đồ</button><button data-q="Tóm tắt trang này">Tóm tắt trang này</button></div>
     <input id="q" placeholder="Hỏi thêm về trang đang mở…"><button id="send" class="main">Gửi</button>
   </div>
 </section>
 </main>
+<dialog id="gd">
+  <p>Mỗi dòng một thuật ngữ, ví dụ: gain = độ lợi</p>
+  <textarea id="gloss" rows="10" style="width:100%;font:inherit;background:var(--el);color:var(--text)"></textarea>
+  <p><button id="gsave" class="main">Lưu</button> <button id="gcancel">Hủy</button></p>
+</dialog>
 <dialog id="dlg">
   <p><label>Gemini API key<br><input id="key" type="password" autocomplete="off"></label></p>
   <p><label>Tên model<br><input id="model"></label></p>
@@ -176,7 +182,7 @@ async function ask(prompt,source=cv,cache){
   }catch(e){if(id===seq) out.textContent=e.message}
 }
 
-const translatePrompt=()=>`Dịch toàn bộ nội dung trong ảnh từ tiếng Anh sang tiếng Việt, chuyên ngành ${$('domain').value}. Giữ cấu trúc tiêu đề, danh sách, chú thích hình; thuật ngữ quan trọng kèm tiếng Anh trong ngoặc. Viết công thức bằng LaTeX trong $...$ hoặc $$...$$. Chỉ trả về bản dịch dạng Markdown.`;
+const translatePrompt=()=>`Dịch toàn bộ nội dung trong ảnh từ tiếng Anh sang tiếng Việt, chuyên ngành ${$('domain').value}. Giữ cấu trúc tiêu đề, danh sách, chú thích hình; thuật ngữ quan trọng kèm tiếng Anh trong ngoặc. Viết công thức bằng LaTeX trong $...$ hoặc $$...$$. Chỉ trả về bản dịch dạng Markdown.`+(load('gloss')?`\nBắt buộc dịch các thuật ngữ theo bảng sau:\n${load('gloss')}`:'');
 const translate=(source=cv,cache=true)=>ask(translatePrompt(),source,cache);
 
 // Trang đang được dịch thì dùng chung, không gọi AI hai lần
@@ -317,6 +323,10 @@ $('find').onkeydown=async e=>{
   }
   out.textContent='Không tìm thấy “'+q+'”. PDF dạng ảnh quét thì không tìm được.';
 };
+$('glossBtn').onclick=()=>{$('gloss').value=load('gloss')||''; $('gd').showModal()};
+$('gsave').onclick=()=>{store('gloss',$('gloss').value.trim()); $('gd').close(); out.textContent='Đã lưu thuật ngữ. Bấm “Dịch trang” để áp dụng cho trang này.'};
+$('gcancel').onclick=()=>$('gd').close();
+$('quiz').onclick=()=>{tab('tab'); ask('Dựa trên trang sách trong ảnh, soạn 5 câu trắc nghiệm ôn tập bằng tiếng Việt, mỗi câu 4 lựa chọn, mỗi lựa chọn một dòng. Công thức viết bằng $...$. Đặt toàn bộ đáp án kèm giải thích ngắn ở cuối, bên trong <details><summary>Xem đáp án</summary> và </details>, có dòng trống sau thẻ summary và trước thẻ đóng.')};
 </script>
 </body>
 </html>
