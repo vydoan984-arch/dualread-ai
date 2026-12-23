@@ -52,6 +52,8 @@ dialog input{width:100%}
 @media(max-width:850px){body{height:auto}main{grid-template-columns:1fr;gap:10px}#resize{display:none}section{height:80vh}}
 .card{background:#8b5cf61f;border:1px solid #8b5cf64d;border-radius:12px;padding:14px 18px}.card>b{color:var(--ai)}
 section:fullscreen{border-radius:0}
+#swap{display:none}
+@media(max-width:850px){#swap{display:inline-block}body{padding:8px}main>section{display:none;height:75vh}body:not(.read) main>section:first-child,body.read main>section:last-of-type{display:flex}}
 </style>
 </head>
 <body>
@@ -59,6 +61,7 @@ section:fullscreen{border-radius:0}
   <span class="logo"><i>📖</i>DualRead AI</span>
   <button id="cropBtn" class="sp">⬚ Khoanh vùng dịch</button>
   <button id="go" class="main">✨ Dịch trang</button>
+  <button id="swap">⇄ Gốc/Dịch</button>
   <button id="glossBtn">📚 Thuật ngữ</button>
   <button id="settings">⚙ Cài đặt API</button>
   <button id="theme" title="Sáng/Tối" aria-label="Sáng/Tối">◐</button>
@@ -84,9 +87,10 @@ section:fullscreen{border-radius:0}
   <div class="bar">
     <button id="tab" class="tab active">✦ Bản dịch</button><button id="orig" class="tab">Văn bản gốc (EN)</button>
     <button id="read" class="sp">🔊 Đọc</button><button id="stop" title="Dừng đọc" aria-label="Dừng đọc">■</button>
-    <button id="copy">Sao chép</button><button id="save">Tải .md</button>
+    <button id="copy">Sao chép</button><button id="save">Tải .md</button><button id="expBtn">Xuất chương</button>
   </div>
   <div class="scroll" aria-live="polite"><div id="out">Bấm “Cài đặt API” để nhập key, sau đó mở một file PDF.</div></div>
+  <details style="padding:6px 14px"><summary>🗒 Ghi chú trang này</summary><textarea id="note" rows="4" style="width:100%;font:inherit;background:var(--el);color:var(--text);border:1px solid var(--line);border-radius:8px" placeholder="Tự lưu trên trình duyệt này"></textarea></details>
   <div class="ask">
     <div class="chips"><button id="quiz">📝 Câu hỏi ôn tập</button><button id="explain">✨ Giải thích công thức</button><button data-q="Giải thích sơ đồ mạch trên trang này">Giải thích sơ đồ</button><button data-q="Tóm tắt trang này">Tóm tắt trang này</button></div>
     <input id="q" placeholder="Hỏi thêm về trang đang mở…"><button id="send" class="main">Gửi</button>
@@ -97,6 +101,11 @@ section:fullscreen{border-radius:0}
   <p>Mỗi dòng một thuật ngữ, ví dụ: gain = độ lợi</p>
   <textarea id="gloss" rows="10" style="width:100%;font:inherit;background:var(--el);color:var(--text)"></textarea>
   <p><button id="gsave" class="main">Lưu</button> <button id="gcancel">Hủy</button></p>
+</dialog>
+<dialog id="ed">
+  <p>Xuất các trang đã dịch (kèm ghi chú)</p>
+  <p>Từ trang <input id="from" type="number" min="1" style="width:90px"> đến <input id="to" type="number" min="1" style="width:90px"></p>
+  <button id="esave" class="main">Tải file</button> <button id="ecancel">Đóng</button> <p id="emsg"></p>
 </dialog>
 <dialog id="dlg">
   <p><label>Gemini API key<br><input id="key" type="password" autocomplete="off"></label></p>
@@ -137,7 +146,7 @@ async function goPage(n){
   if(!pdf) return;
   page=Math.min(Math.max(1,n||1),pdf.numPages); $('num').value=page; seq++;
   store('last:'+book,page);
-  md=''; out.textContent='Trang này chưa được dịch.';
+  $('note').value=load(noteKey())||''; md=''; out.textContent='Trang này chưa được dịch.';
   if(!await render()) return;
   const old=load(cacheKey());
   if(old){show(old); prefetch()} else if($('auto').checked) translate();
@@ -327,6 +336,29 @@ $('glossBtn').onclick=()=>{$('gloss').value=load('gloss')||''; $('gd').showModal
 $('gsave').onclick=()=>{store('gloss',$('gloss').value.trim()); $('gd').close(); out.textContent='Đã lưu thuật ngữ. Bấm “Dịch trang” để áp dụng cho trang này.'};
 $('gcancel').onclick=()=>$('gd').close();
 $('quiz').onclick=()=>{tab('tab'); ask('Dựa trên trang sách trong ảnh, soạn 5 câu trắc nghiệm ôn tập bằng tiếng Việt, mỗi câu 4 lựa chọn, mỗi lựa chọn một dòng. Công thức viết bằng $...$. Đặt toàn bộ đáp án kèm giải thích ngắn ở cuối, bên trong <details><summary>Xem đáp án</summary> và </details>, có dòng trống sau thẻ summary và trước thẻ đóng.')};
+const noteKey=(n=page)=>`note:${book}:${n}`;
+$('note').oninput=()=>{if(pdf) store(noteKey(),$('note').value)};
+$('swap').onclick=()=>document.body.classList.toggle('read');
+for(const id of ['go','explain','quiz','send']) $(id).addEventListener('click',()=>document.body.classList.add('read'));
+
+$('expBtn').onclick=()=>{
+  if(!pdf){out.textContent='Hãy mở một file PDF trước.';return}
+  $('from').value=$('to').value=page; $('emsg').textContent=''; $('ed').showModal();
+};
+$('ecancel').onclick=()=>$('ed').close();
+$('esave').onclick=()=>{
+  const a=Math.max(1,+$('from').value), b=Math.min(pdf.numPages,+$('to').value), parts=[], missing=[];
+  for(let n=a;n<=b;n++){
+    const t=load(cacheKey(n)), note=load(noteKey(n));
+    if(!t) missing.push(n);
+    if(t||note) parts.push(`## Trang ${n}\n\n${t||''}${note?`\n\n**Ghi chú:** ${note}`:''}`);
+  }
+  $('emsg').textContent=missing.length?`Còn ${missing.length} trang chưa dịch: ${missing.slice(0,15).join(', ')}${missing.length>15?'…':''}`:'Đủ tất cả các trang.';
+  if(!parts.length) return;
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([parts.join('\n\n---\n\n')],{type:'text/markdown'}));
+  link.download=`trang-${a}-${b}.md`; link.click(); URL.revokeObjectURL(link.href);
+};
 </script>
 </body>
 </html>
