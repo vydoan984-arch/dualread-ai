@@ -120,17 +120,20 @@ async function goPage(n){
   if(old) show(old); else if($('auto').checked) translate();
 }
 
+// Dán địa chỉ Cloudflare Worker vào đây (không có dấu / ở cuối) để khỏi phải nhập key
+PROXY='https://dualread.vydoan984.workers.dev';;
+
 async function gemini(parts){
   const key=load('gkey');
-  if(!key) throw Error('Chưa có API key. Bấm “Cài đặt API” để nhập.');
+  if(!key&&!PROXY) throw Error('Chưa có API key. Bấm “Cài đặt API” để nhập.');
   const model=load('gmodel')||'gemini-flash-latest';
   // Quá tải (500/503): thử lại, lần cuối chuyển sang model nhẹ hơn
   const models=[model,model,'gemini-flash-lite-latest'];
   let r, data, busy;
   for(let i=0;i<models.length;i++){
     if(i) await new Promise(ok=>setTimeout(ok,i*3000));
-    r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:generateContent`,{
-      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+    r=await fetch(`${PROXY||'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(models[i])}:generateContent`,{
+      method:'POST',headers:{'Content-Type':'application/json',...(PROXY?{}:{'x-goog-api-key':key})},
       body:JSON.stringify({contents:[{parts}]})});
     data=await r.json().catch(()=>({}));
     if(r.status!==500&&r.status!==503) break;
