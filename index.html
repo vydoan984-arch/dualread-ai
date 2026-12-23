@@ -9,71 +9,85 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&display=swap">
 <style>
-:root{--bg:#0d111c;--panel:#161b2a;--btn:#1f2738;--line:#2a3347;--text:#e5e9f2;--accent:#2563eb;--head:#60a5fa;--mark:#fbbf24}
-.light{--btn:#f4f6fa;--head:#1d4ed8;--mark:#a16207;--bg:#eef1f6;--panel:#fff;--line:#d3d9e6;--text:#1c2435}
-*{box-sizing:border-box}
-body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:15px/1.65 "Segoe UI",system-ui,sans-serif}
-header,.bar,footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
-button,select,input{font:inherit;font-size:14px;color:var(--text);background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:5px 10px}
-button{cursor:pointer}.main{background:var(--accent);color:#fff}.on{border-color:var(--mark);color:var(--mark)}
-main{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
-section{display:flex;flex-direction:column;min-height:0;min-width:0;border-right:1px solid var(--line)}
-.scroll{flex:1;overflow:auto;padding:16px}
-#wrap{position:relative;width:max-content;margin:auto;touch-action:auto}
+:root{--bg:#0e0f12;--card:#15171c;--el:#1e2028;--line:#ffffff14;--text:#f3f4f6;--sub:#9ca3af;--accent:#6366f1;--ai:#c4b5fd;color-scheme:dark}
+.light{--bg:#eef0f4;--card:#fff;--el:#f3f4f7;--line:#00000017;--text:#1f2430;--sub:#5b6270;--ai:#6d28d9;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif}
+header,.tools,.bar,.group,.chips,.ask{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp{margin-left:auto}
+.logo{font-weight:700;font-size:17px}.logo i{font-style:normal;background:var(--accent);color:#fff;border-radius:8px;padding:4px 8px;margin-right:8px}
+button,select,input,.btn{font:inherit;font-size:13px;color:var(--text);background:var(--el);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.on{border-color:var(--accent);background:#6366f133}
+.group{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px}
+.mono,#num,#total{font-family:"JetBrains Mono",monospace}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#fname{color:var(--sub);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{flex:1;display:grid;grid-template-columns:var(--left,55%) 10px minmax(0,1fr);min-height:0}
+section{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#resize{cursor:col-resize;touch-action:none}
+.bar{padding:8px 12px;border-bottom:1px solid var(--line);color:var(--sub)}
+.tab{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--sub)}
+.tab.active{color:var(--text);border-bottom-color:var(--accent)}
+.scroll{flex:1;overflow:auto;padding:18px}
+#wrap{position:relative;width:max-content;margin:auto}
 #wrap.crop{cursor:crosshair;touch-action:none}
 canvas{display:block}
-#box{position:absolute;display:none;border:2px dashed var(--mark);background:#f2b13422}
-#out{max-width:75ch}#out h1,#out h2,#out h3{color:var(--head);line-height:1.35}
+#box{position:absolute;display:none;border:2px dashed var(--accent);background:#6366f133}
+#drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;border:2px dashed var(--line);border-radius:12px;color:var(--sub);cursor:pointer;text-align:center}
+#drop.over{border-color:var(--accent)}#drop b{font-size:40px}
+#out{max-width:70ch;margin:auto;font-size:15.5px;line-height:1.7}
+#out h1,#out h2,#out h3{line-height:1.35}
 .katex-display{overflow-x:auto;overflow-y:hidden}
-footer input{flex:1;min-width:0}
-@media(max-width:800px){body{height:auto}main{grid-template-columns:1fr}.scroll{max-height:75vh}}
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;width:min(420px,92vw)}
+.ask{margin:10px;padding:10px;background:var(--el);border:1px solid var(--line);border-radius:12px}
+.chips{width:100%}.chips button{border-radius:20px;font-size:12px;background:var(--card)}
+#explain{background:#8b5cf61f;border-color:#8b5cf64d;color:var(--ai)}
+#q{flex:1;min-width:0;cursor:text}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;width:min(420px,92vw)}
 dialog input{width:100%}
-header>b{font-size:19px;margin-right:12px}header>b span{color:var(--head)}
-button,select{border-radius:8px}button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-#cropBtn{color:var(--mark);border-color:#92600a;background:#f59e0b1a}#cropBtn.on{background:#f59e0b44}
-#explain{color:#c084fc;border-color:#6b3fa0;background:#9333ea26}.light #explain{color:#7e22ce}
-#theme{color:var(--mark)}
-section .bar b::before{content:"● ";color:#10b981}
+@media(max-width:850px){body{height:auto}main{grid-template-columns:1fr;gap:10px}#resize{display:none}section{height:80vh}}
 </style>
 </head>
 <body>
 <header>
-  <b>DualRead <span>AI</span></b>
-  <input type="file" id="file" accept="application/pdf" aria-label="Mở file PDF">
-  <select id="domain" aria-label="Chuyên ngành">
-    <option>Điện tử tương tự (Analog)</option><option>Điện tử số</option><option>Công nghệ thông tin</option><option>Cơ khí</option><option>Tổng quát</option>
-  </select>
-  <select id="speed" aria-label="Tốc độ dịch"><option value="fast">Dịch nhanh</option><option value="best">Dịch kỹ</option></select>
-  <label><input type="checkbox" id="auto"> Tự dịch khi lật trang</label>
-  <button id="settings">Cài đặt API</button>
-  <button id="theme">Sáng/Tối</button>
+  <span class="logo"><i>📖</i>DualRead AI</span>
+  <button id="cropBtn" class="sp">⬚ Khoanh vùng dịch</button>
+  <button id="go" class="main">✨ Dịch trang</button>
+  <button id="settings">⚙ Cài đặt API</button>
+  <button id="theme" title="Sáng/Tối" aria-label="Sáng/Tối">◐</button>
 </header>
+<div class="tools">
+  <div class="group"><span id="fname">Chưa có tệp</span><label class="btn" for="file">Chọn tệp</label><input type="file" id="file" accept="application/pdf"></div>
+  <div class="group sp">
+    <select id="domain" aria-label="Chuyên ngành"><option>Điện tử tương tự (Analog)</option><option>Điện tử số</option><option>Công nghệ thông tin</option><option>Cơ khí</option><option>Tổng quát</option></select>
+    <select id="speed" aria-label="Tốc độ dịch"><option value="fast">Dịch nhanh</option><option value="best">Dịch kỹ</option></select>
+    <label><input type="checkbox" id="auto"> Tự dịch khi lật trang</label>
+    <button id="prev" aria-label="Trang trước">‹</button>
+    <span>Trang <input id="num" type="number" min="1" value="1" style="width:72px"> / <span id="total">0</span></span>
+    <button id="next" aria-label="Trang sau">›</button>
+  </div>
+</div>
 <main>
 <section>
-  <div class="bar">
-    <button id="prev" aria-label="Trang trước">‹</button>
-    Trang <input id="num" type="number" min="1" value="1" style="width:76px"> / <span id="total">0</span>
-    <button id="next" aria-label="Trang sau">›</button>
-    <button id="zout" aria-label="Thu nhỏ">−</button><button id="zin" aria-label="Phóng to">+</button>
-    <button id="cropBtn">Khoanh vùng dịch</button>
-    <button id="go" class="main">Dịch trang này</button>
-  </div>
-  <div class="scroll"><div id="wrap"><canvas id="cv"></canvas><div id="box"></div></div></div>
+  <div class="bar">Bản gốc (PDF)<button id="zout" class="sp" aria-label="Thu nhỏ">−</button><button id="zin" aria-label="Phóng to">+</button></div>
+  <div class="scroll"><label id="drop" for="file"><b>📄</b>Kéo thả file PDF vào đây<br>hoặc bấm để chọn</label><div id="wrap"><canvas id="cv" width="0" height="0"></canvas><div id="box"></div></div></div>
 </section>
+<div id="resize" title="Kéo để đổi độ rộng"></div>
 <section>
   <div class="bar">
-    <b>Bản dịch</b>
-    <button id="orig">Văn bản gốc (EN)</button>
-    <button id="explain">Giải thích công thức</button>
-    <button id="read">🔊 Đọc</button>
-    <button id="stop">■ Dừng</button>
-    <button id="copy">Sao chép</button>
-    <button id="save">Tải .md</button>
+    <button id="tab" class="tab active">✦ Bản dịch</button><button id="orig" class="tab">Văn bản gốc (EN)</button>
+    <button id="read" class="sp">🔊 Đọc</button><button id="stop" title="Dừng đọc" aria-label="Dừng đọc">■</button>
+    <button id="copy">Sao chép</button><button id="save">Tải .md</button>
   </div>
   <div class="scroll" aria-live="polite"><div id="out">Bấm “Cài đặt API” để nhập key, sau đó mở một file PDF.</div></div>
-  <footer><input id="q" placeholder="Hỏi thêm về trang đang mở"><button id="send" class="main">Gửi</button></footer>
+  <div class="ask">
+    <div class="chips"><button id="explain">✨ Giải thích công thức</button><button data-q="Giải thích sơ đồ mạch trên trang này">Giải thích sơ đồ</button><button data-q="Tóm tắt trang này">Tóm tắt trang này</button></div>
+    <input id="q" placeholder="Hỏi thêm về trang đang mở…"><button id="send" class="main">Gửi</button>
+  </div>
 </section>
 </main>
 <dialog id="dlg">
@@ -89,7 +103,7 @@ let pdf, page=1, zoom=1.3, task, book='', md='', seq=0, start;
 const mem={};
 const load=k=>{if(k in mem)return mem[k];try{return localStorage.getItem(k)}catch{return null}};
 const store=(k,v)=>{mem[k]=String(v);try{localStorage.setItem(k,v)}catch{}};
-const cacheKey=()=>`tr:${book}:${page}:${$('domain').value}`;
+const cacheKey=(n=page)=>`tr:${book}:${n}:${$('domain').value}`;
 
 // Tách công thức ra trước để Markdown không làm hỏng ký tự _ và \
 function show(text){
@@ -118,7 +132,7 @@ async function goPage(n){
   md=''; out.textContent='Trang này chưa được dịch.';
   if(!await render()) return;
   const old=load(cacheKey());
-  if(old) show(old); else if($('auto').checked) translate();
+  if(old){show(old); prefetch()} else if($('auto').checked) translate();
 }
 
 // Dán địa chỉ Cloudflare Worker vào đây (không có dấu / ở cuối) để khỏi phải nhập key
@@ -154,13 +168,31 @@ async function ask(prompt,source=cv,cache){
   const id=++seq, k=cacheKey();
   out.textContent='Đang xử lý…';
   try{
-    const text=await gemini([{text:prompt},image(source)]);
-    if(cache) store(k,text);
-    if(id===seq) show(text);
+    const call=()=>gemini([{text:prompt},image(source)]);
+    const text=await (cache?job(k,call):call());
+    if(id===seq){show(text); if(cache) prefetch()}
   }catch(e){if(id===seq) out.textContent=e.message}
 }
 
-const translate=(source=cv,cache=true)=>ask(`Dịch toàn bộ nội dung trong ảnh từ tiếng Anh sang tiếng Việt, chuyên ngành ${$('domain').value}. Giữ cấu trúc tiêu đề, danh sách, chú thích hình; thuật ngữ quan trọng kèm tiếng Anh trong ngoặc. Viết công thức bằng LaTeX trong $...$ hoặc $$...$$. Chỉ trả về bản dịch dạng Markdown.`,source,cache);
+const translatePrompt=()=>`Dịch toàn bộ nội dung trong ảnh từ tiếng Anh sang tiếng Việt, chuyên ngành ${$('domain').value}. Giữ cấu trúc tiêu đề, danh sách, chú thích hình; thuật ngữ quan trọng kèm tiếng Anh trong ngoặc. Viết công thức bằng LaTeX trong $...$ hoặc $$...$$. Chỉ trả về bản dịch dạng Markdown.`;
+const translate=(source=cv,cache=true)=>ask(translatePrompt(),source,cache);
+
+// Trang đang được dịch thì dùng chung, không gọi AI hai lần
+const pending={};
+const job=(k,fn)=>pending[k]||=fn().then(t=>{store(k,t);return t}).finally(()=>delete pending[k]);
+
+// Dịch ngầm trang kế tiếp (chỉ khi bật “Tự dịch khi lật trang”)
+async function prefetch(){
+  const n=page+1, k=cacheKey(n), doc=pdf;
+  if(!$('auto').checked||n>doc.numPages||load(k)||pending[k]) return;
+  try{
+    const p=await doc.getPage(n), vp=p.getViewport({scale:1.5}), c=document.createElement('canvas');
+    c.width=vp.width; c.height=vp.height;
+    await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    if(!pending[k]) await job(k,()=>gemini([{text:translatePrompt()},image(c)]));
+  }catch{} // lỗi thì thôi, lật tới trang đó sẽ dịch lại
+}
+$('auto').onchange=()=>{if(pdf&&load(cacheKey())) prefetch()};
 
 $('file').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
@@ -249,6 +281,21 @@ wrap.onpointerup=e=>{
   c.getContext('2d').drawImage(cv,x,y,w,h,0,0,w,h);
   $('cropBtn').click(); translate(c,false);
 };
+
+// Giao diện: tên tệp, kéo thả, tab, gợi ý hỏi nhanh, thanh chia khung
+new MutationObserver(()=>{$('drop').hidden=true; $('fname').textContent=$('file').files[0]?.name||''}).observe($('total'),{childList:true});
+const drop=$('drop');
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');$('file').files=e.dataTransfer.files;$('file').dispatchEvent(new Event('change'))};
+const tab=id=>{for(const t of ['tab','orig']) $(t).classList.toggle('active',t===id)};
+$('orig').addEventListener('click',()=>tab('orig'));
+for(const id of ['go','explain','send','prev','next']) $(id).addEventListener('click',()=>tab('tab'));
+$('tab').onclick=()=>{tab('tab'); if(!pdf) return; seq++; const t=load(cacheKey()); if(t) show(t); else out.textContent='Trang này chưa được dịch.'};
+for(const b of document.querySelectorAll('[data-q]')) b.onclick=()=>{$('q').value=b.dataset.q;$('send').click()};
+const bar=$('resize'), main=document.querySelector('main');
+bar.onpointerdown=e=>bar.setPointerCapture(e.pointerId);
+bar.onpointermove=e=>{if(!bar.hasPointerCapture(e.pointerId))return;const r=main.getBoundingClientRect();main.style.setProperty('--left',Math.min(70,Math.max(30,(e.clientX-r.left)/r.width*100))+'%')};
 </script>
 </body>
 </html>
