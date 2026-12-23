@@ -66,6 +66,8 @@ section .bar b::before{content:"● ";color:#10b981}
     <b>Bản dịch</b>
     <button id="orig">Văn bản gốc (EN)</button>
     <button id="explain">Giải thích công thức</button>
+    <button id="read">🔊 Đọc</button>
+    <button id="stop">■ Dừng</button>
     <button id="copy">Sao chép</button>
     <button id="save">Tải .md</button>
   </div>
@@ -196,6 +198,32 @@ $('ok').onclick=()=>{
 $('cancel').onclick=()=>$('dlg').close();
 $('theme').onclick=()=>store('light',document.body.classList.toggle('light')?'1':'');
 if(load('light')) document.body.classList.add('light');
+
+// Đọc đoạn đang bôi đen; không bôi đen thì đọc cả khung
+const synth=window.speechSynthesis;
+synth?.getVoices();
+$('read').onmousedown=e=>e.preventDefault(); // giữ vùng bôi đen
+$('read').onclick=()=>{
+  if(!synth){alert('Trình duyệt này không hỗ trợ đọc.');return}
+  const sel=getSelection(), div=document.createElement('div');
+  if(!sel.isCollapsed&&out.contains(sel.anchorNode)&&out.contains(sel.focusNode)) div.append(sel.getRangeAt(0).cloneContents());
+  else div.innerHTML=out.innerHTML;
+  div.querySelectorAll('.katex').forEach(m=>m.replaceWith(' công thức '));
+  const text=div.textContent.trim();
+  if(!text) return;
+  const lang=/[ăâđêôơưạảấầậắằẹẻẽếềệịỉọỏốồộớờợụủứừựỳỵỷỹ]/i.test(text)?'vi':'en';
+  const voice=synth.getVoices().find(v=>v.lang.toLowerCase().startsWith(lang));
+  if(!voice&&synth.getVoices().length&&lang==='vi'){alert('Máy chưa có giọng tiếng Việt. Hãy thử mở web bằng Microsoft Edge.');return}
+  synth.cancel();
+  // Chia thành câu ngắn để trình duyệt không ngắt giữa chừng
+  for(const part of text.match(/[\s\S]{1,200}(?=\s|$)|[\s\S]{1,200}/g)){
+    const u=new SpeechSynthesisUtterance(part);
+    u.lang=lang==='vi'?'vi-VN':'en-US'; if(voice) u.voice=voice;
+    synth.speak(u);
+  }
+};
+$('stop').onclick=()=>synth?.cancel();
+for(const id of ['prev','next','num','file']) $(id).addEventListener(id==='num'||id==='file'?'change':'click',()=>synth?.cancel());
 
 // Khoanh vùng: kéo chuột trên trang, thả ra để dịch
 const wrap=$('wrap'), box=$('box');
