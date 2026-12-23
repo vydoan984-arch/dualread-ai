@@ -50,6 +50,8 @@ canvas{display:block}
 dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;width:min(420px,92vw)}
 dialog input{width:100%}
 @media(max-width:850px){body{height:auto}main{grid-template-columns:1fr;gap:10px}#resize{display:none}section{height:80vh}}
+.card{background:#8b5cf61f;border:1px solid #8b5cf64d;border-radius:12px;padding:14px 18px}.card>b{color:var(--ai)}
+section:fullscreen{border-radius:0}
 </style>
 </head>
 <body>
@@ -73,7 +75,7 @@ dialog input{width:100%}
 </div>
 <main>
 <section>
-  <div class="bar">Bản gốc (PDF)<button id="zout" class="sp" aria-label="Thu nhỏ">−</button><button id="zin" aria-label="Phóng to">+</button></div>
+  <div class="bar">Bản gốc (PDF)<button id="zout" class="sp" aria-label="Thu nhỏ">−</button><button id="zin" aria-label="Phóng to">+</button><button id="full" title="Toàn màn hình" aria-label="Toàn màn hình">⛶</button><input id="find" type="search" placeholder="Tìm trong PDF (Enter)" style="width:180px;cursor:text"></div>
   <div class="scroll"><label id="drop" for="file"><b>📄</b>Kéo thả file PDF vào đây<br>hoặc bấm để chọn</label><div id="wrap"><canvas id="cv" width="0" height="0"></canvas><div id="box"></div></div></div>
 </section>
 <div id="resize" title="Kéo để đổi độ rộng"></div>
@@ -170,7 +172,7 @@ async function ask(prompt,source=cv,cache){
   try{
     const call=()=>gemini([{text:prompt},image(source)]);
     const text=await (cache?job(k,call):call());
-    if(id===seq){show(text); if(cache) prefetch()}
+    if(id===seq){show(text); if(cache) prefetch(); return true}
   }catch(e){if(id===seq) out.textContent=e.message}
 }
 
@@ -214,7 +216,9 @@ $('orig').onclick=async()=>{
   md=t.items.map(i=>i.str+(i.hasEOL?'\n':'')).join('');
   out.innerText=md||'Trang này là ảnh quét, không có lớp văn bản.';
 };
-$('explain').onclick=()=>ask('Giải thích bằng tiếng Việt các công thức trên trang: ý nghĩa từng ký hiệu và một ví dụ số. Dùng LaTeX trong $...$.');
+$('explain').onclick=async()=>{
+  if(await ask('Giải thích bằng tiếng Việt các công thức trên trang: ý nghĩa từng ký hiệu và một ví dụ số. Dùng LaTeX trong $...$.')) out.innerHTML=`<div class="card"><b>✨ Giải thích công thức</b>${out.innerHTML}</div>`;
+};
 $('send').onclick=()=>{const q=$('q').value.trim(); if(q) ask('Trả lời bằng tiếng Việt, dựa trên trang sách trong ảnh. Câu hỏi: '+q)};
 $('q').onkeydown=e=>{if(e.key==='Enter') $('send').click()};
 $('copy').onclick=()=>navigator.clipboard.writeText(md);
@@ -283,7 +287,7 @@ wrap.onpointerup=e=>{
 };
 
 // Giao diện: tên tệp, kéo thả, tab, gợi ý hỏi nhanh, thanh chia khung
-new MutationObserver(()=>{$('drop').hidden=true; $('fname').textContent=$('file').files[0]?.name||''}).observe($('total'),{childList:true});
+new MutationObserver(()=>{$('drop').hidden=true; const f=$('file').files[0]; $('fname').textContent=f?`${f.name} · ${(f.size/1048576).toFixed(1)} MB`:''; $('fname').title=f?.name||''}).observe($('total'),{childList:true});
 const drop=$('drop');
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
 drop.ondragleave=()=>drop.classList.remove('over');
@@ -296,6 +300,23 @@ for(const b of document.querySelectorAll('[data-q]')) b.onclick=()=>{$('q').valu
 const bar=$('resize'), main=document.querySelector('main');
 bar.onpointerdown=e=>bar.setPointerCapture(e.pointerId);
 bar.onpointermove=e=>{if(!bar.hasPointerCapture(e.pointerId))return;const r=main.getBoundingClientRect();main.style.setProperty('--left',Math.min(70,Math.max(30,(e.clientX-r.left)/r.width*100))+'%')};
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('full').closest('section').requestFullscreen?.();
+
+// Tìm từ trang kế tiếp, hết sách thì quay lại đầu
+let finding=0;
+$('find').onkeydown=async e=>{
+  if(e.key!=='Enter'||!pdf) return;
+  const q=$('find').value.trim().toLowerCase(), id=++finding, doc=pdf;
+  if(!q) return;
+  out.textContent='Đang tìm…';
+  for(let i=1;i<=doc.numPages;i++){
+    const n=(page-1+i)%doc.numPages+1;
+    const t=await (await doc.getPage(n)).getTextContent();
+    if(id!==finding||doc!==pdf) return;
+    if(t.items.map(x=>x.str).join(' ').toLowerCase().includes(q)){tab('tab'); return goPage(n)}
+  }
+  out.textContent='Không tìm thấy “'+q+'”. PDF dạng ảnh quét thì không tìm được.';
+};
 </script>
 </body>
 </html>
