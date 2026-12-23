@@ -122,11 +122,19 @@ async function gemini(parts){
   const key=load('gkey');
   if(!key) throw Error('Chưa có API key. Bấm “Cài đặt API” để nhập.');
   const model=load('gmodel')||'gemini-flash-latest';
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
-    method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-    body:JSON.stringify({contents:[{parts}]})});
-  const data=await r.json();
-  if(!r.ok) throw Error(r.status===429?'Đã hết hạn mức. Đợi một lúc rồi thử lại.':data.error?.message||'Lỗi '+r.status);
+  // Quá tải (500/503): thử lại, lần cuối chuyển sang model nhẹ hơn
+  const models=[model,model,'gemini-flash-lite-latest'];
+  let r, data, busy;
+  for(let i=0;i<models.length;i++){
+    if(i) await new Promise(ok=>setTimeout(ok,i*3000));
+    r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:generateContent`,{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({contents:[{parts}]})});
+    data=await r.json().catch(()=>({}));
+    if(r.status!==500&&r.status!==503) break;
+    busy=true;
+  }
+  if(!r.ok) throw Error(r.status===429?'Đã hết hạn mức. Đợi một lúc rồi thử lại.':busy?'Gemini đang quá tải. Đợi vài phút rồi bấm “Dịch trang này”.':data.error?.message||'Lỗi '+r.status);
   const text=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');
   if(!text) throw Error('AI không trả về nội dung. Hãy thử lại.');
   return text;
