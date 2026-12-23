@@ -121,7 +121,7 @@ async function goPage(n){
 }
 
 // Dán địa chỉ Cloudflare Worker vào đây (không có dấu / ở cuối) để khỏi phải nhập key
-'https://dualread.vydoan984.workers.dev';
+const PROXY=,'https://dualread.vydoan984.workers.dev';
 
 async function gemini(parts){
   const key=load('gkey');
