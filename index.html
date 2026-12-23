@@ -45,6 +45,7 @@ section .bar b::before{content:"● ";color:#10b981}
   <select id="domain" aria-label="Chuyên ngành">
     <option>Điện tử tương tự (Analog)</option><option>Điện tử số</option><option>Công nghệ thông tin</option><option>Cơ khí</option><option>Tổng quát</option>
   </select>
+  <select id="speed" aria-label="Tốc độ dịch"><option value="fast">Dịch nhanh</option><option value="best">Dịch kỹ</option></select>
   <label><input type="checkbox" id="auto"> Tự dịch khi lật trang</label>
   <button id="settings">Cài đặt API</button>
   <button id="theme">Sáng/Tối</button>
@@ -126,9 +127,10 @@ const PROXY='https://dualread.vydoan984.workers.dev';
 async function gemini(parts){
   const key=load('gkey');
   if(!key&&!PROXY) throw Error('Chưa có API key. Bấm “Cài đặt API” để nhập.');
-  const model=load('gmodel')||'gemini-flash-latest';
-  // Quá tải (500/503): thử lại, lần cuối chuyển sang model nhẹ hơn
-  const models=[model,model,'gemini-flash-lite-latest'];
+  const lite='gemini-flash-lite-latest', fast=$('speed').value==='fast';
+  const model=fast?lite:load('gmodel')||'gemini-flash-latest';
+  // Quá tải (500/503): thử lại, lần cuối chuyển sang model khác
+  const models=[model,model,fast?'gemini-flash-latest':lite];
   let r, data, busy;
   for(let i=0;i<models.length;i++){
     if(i) await new Promise(ok=>setTimeout(ok,i*3000));
@@ -201,6 +203,8 @@ $('ok').onclick=()=>{
 $('cancel').onclick=()=>$('dlg').close();
 // Đã có Worker thì không cần nhập key: ẩn nút và đổi lời hướng dẫn
 if(PROXY){$('settings').hidden=true; out.textContent='Mở một file PDF để bắt đầu.';}
+$('speed').value=load('speed')||'fast';
+$('speed').onchange=()=>store('speed',$('speed').value);
 $('theme').onclick=()=>store('light',document.body.classList.toggle('light')?'1':'');
 if(load('light')) document.body.classList.add('light');
 
