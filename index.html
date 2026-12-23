@@ -121,7 +121,7 @@ async function goPage(n){
 }
 
 // Dán địa chỉ Cloudflare Worker vào đây (không có dấu / ở cuối) để khỏi phải nhập key
-PROXY='https://dualread.vydoan984.workers.dev';;
+'https://dualread.vydoan984.workers.dev';
 
 async function gemini(parts){
   const key=load('gkey');
@@ -199,6 +199,8 @@ $('ok').onclick=()=>{
   $('dlg').close(); out.textContent=load('gkey')?'Đã lưu API key.':'Chưa nhập API key.';
 };
 $('cancel').onclick=()=>$('dlg').close();
+// Đã có Worker thì không cần nhập key: ẩn nút và đổi lời hướng dẫn
+if(PROXY){$('settings').hidden=true; out.textContent='Mở một file PDF để bắt đầu.';}
 $('theme').onclick=()=>store('light',document.body.classList.toggle('light')?'1':'');
 if(load('light')) document.body.classList.add('light');
 
