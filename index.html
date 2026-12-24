@@ -88,6 +88,7 @@ section:fullscreen{border-radius:0}
   <div class="bar">
     <button id="tab" class="tab active">✦ Bản dịch</button><button id="orig" class="tab">Văn bản gốc (EN)</button>
     <button id="read" class="sp">🔊 Đọc</button><button id="stop" title="Dừng đọc" aria-label="Dừng đọc">■</button>
+    <select id="voice" aria-label="Giọng đọc" style="max-width:170px"></select><select id="rate" aria-label="Tốc độ đọc"><option value="0.8">0.8×</option><option value="1">1×</option><option value="1.2">1.2×</option><option value="1.5">1.5×</option></select>
     <button id="copy">Sao chép</button><button id="save">Tải .md</button><button id="expBtn">Xuất chương</button>
   </div>
   <div class="scroll" aria-live="polite"><div id="out">Bấm “Cài đặt API” để nhập key, sau đó mở một file PDF.</div></div>
@@ -265,31 +266,52 @@ $('speed').onchange=()=>store('speed',$('speed').value);
 $('theme').onclick=()=>store('light',document.body.classList.toggle('light')?'1':'');
 if(load('light')) document.body.classList.add('light');
 
-// Đọc đoạn đang bôi đen; không bôi đen thì đọc cả khung
+// Đọc theo từng câu để tạm dừng rồi đọc tiếp đúng chỗ
 const synth=window.speechSynthesis;
-synth?.getVoices();
+let queue=[], spot=0, readText='', run=0, playing=false;
+const label=()=>$('read').textContent=playing?'⏸ Tạm dừng':spot?'▶ Đọc tiếp':'🔊 Đọc';
+const halt=()=>{run++; playing=false; synth?.cancel()};
+const stopRead=()=>{halt(); queue=[]; spot=0; readText=''; label()};
+const better=v=>/natural|online|google/i.test(v.name)?0:1;
+const voicesFor=lang=>synth.getVoices().filter(v=>v.lang.toLowerCase().startsWith(lang)).sort((a,b)=>better(a)-better(b));
+function fillVoices(){
+  const list=[...voicesFor('vi'),...voicesFor('en')];
+  $('voice').replaceChildren(new Option('Giọng tự động',''),...list.map(v=>new Option(`${v.name} (${v.lang})`,v.name)));
+  $('voice').value=list.some(v=>v.name===load('voice'))?load('voice'):'';
+}
+function speakNext(){
+  const id=run;
+  if(spot>=queue.length){stopRead();return}
+  const lang=/[ăâđêôơưạảấầậắằẹẻẽếềệịỉọỏốồộớờợụủứừựỳỵỷỹ]/i.test(readText)?'vi':'en';
+  const list=voicesFor(lang), voice=list.find(v=>v.name===$('voice').value)||list[0];
+  const u=new SpeechSynthesisUtterance(queue[spot]);
+  u.lang=lang==='vi'?'vi-VN':'en-US'; u.rate=+$('rate').value; if(voice) u.voice=voice;
+  u.onend=()=>{if(id===run){spot++; speakNext()}};
+  u.onerror=()=>{if(id===run){halt(); label()}};
+  synth.speak(u);
+}
+if(synth){fillVoices(); synth.addEventListener('voiceschanged',fillVoices)}
+$('voice').onchange=()=>store('voice',$('voice').value);
+$('rate').value=load('rate')||'1';
+$('rate').onchange=()=>store('rate',$('rate').value);
 $('read').onmousedown=e=>e.preventDefault(); // giữ vùng bôi đen
 $('read').onclick=()=>{
   if(!synth){alert('Trình duyệt này không hỗ trợ đọc.');return}
+  if(playing){halt(); label(); return}
   const sel=getSelection(), div=document.createElement('div');
   if(!sel.isCollapsed&&out.contains(sel.anchorNode)&&out.contains(sel.focusNode)) div.append(sel.getRangeAt(0).cloneContents());
   else div.innerHTML=out.innerHTML;
   div.querySelectorAll('.katex').forEach(m=>m.replaceWith(' công thức '));
   const text=div.textContent.trim();
   if(!text) return;
-  const lang=/[ăâđêôơưạảấầậắằẹẻẽếềệịỉọỏốồộớờợụủứừựỳỵỷỹ]/i.test(text)?'vi':'en';
-  const voice=synth.getVoices().find(v=>v.lang.toLowerCase().startsWith(lang));
-  if(!voice&&synth.getVoices().length&&lang==='vi'){alert('Máy chưa có giọng tiếng Việt. Hãy thử mở web bằng Microsoft Edge.');return}
-  synth.cancel();
-  // Chia thành câu ngắn để trình duyệt không ngắt giữa chừng
-  for(const part of text.match(/[\s\S]{1,200}(?=\s|$)|[\s\S]{1,200}/g)){
-    const u=new SpeechSynthesisUtterance(part);
-    u.lang=lang==='vi'?'vi-VN':'en-US'; if(voice) u.voice=voice;
-    synth.speak(u);
+  if(text!==readText){
+    readText=text; spot=0;
+    queue=text.split(/(?<=[.!?;:])\s+|\n+/).flatMap(s=>s.match(/[\s\S]{1,200}(?=\s|$)|[\s\S]{1,200}/g)||[]).filter(s=>s.trim());
   }
+  synth.cancel(); run++; playing=true; label(); speakNext();
 };
-$('stop').onclick=()=>synth?.cancel();
-for(const id of ['prev','next','num','file']) $(id).addEventListener(id==='num'||id==='file'?'change':'click',()=>synth?.cancel());
+$('stop').onclick=stopRead;
+for(const id of ['prev','next','num','file']) $(id).addEventListener(id==='num'||id==='file'?'change':'click',stopRead);
 
 // Khoanh vùng: kéo chuột trên trang, thả ra để dịch
 const wrap=$('wrap'), box=$('box');
